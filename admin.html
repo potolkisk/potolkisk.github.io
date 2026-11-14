@@ -102,6 +102,7 @@ h3.c{font-size:16px;margin-bottom:10px}
       <button data-tab="texts" aria-selected="false">Тексты</button>
       <button data-tab="about" aria-selected="false">О нас</button>
       <button data-tab="settings" aria-selected="false">Настройки</button>
+      <button data-tab="tg" aria-selected="false">Telegram</button>
       <button data-tab="admin" aria-selected="false">Админка</button>
     </nav>
   </header>
@@ -110,7 +111,7 @@ h3.c{font-size:16px;margin-bottom:10px}
 <input type="file" id="files" accept="image/*" multiple hidden>
 <div class="toast" id="toast" role="status"></div>
 
-<script src="js/store.js?v=1"></script>
+<script src="js/store.js?v=2"></script>
 <script>
 (function(){
 'use strict';
@@ -148,11 +149,27 @@ $('#tabs').addEventListener('click',function(e){var b=e.target.closest('[data-ta
 function go(t){tab=t;[].forEach.call($('#tabs').children,function(x){x.setAttribute('aria-selected',x.dataset.tab===t);});render();window.scrollTo(0,0);}
 function render(){
   clearInterval(timer); timer=null;
-  ({orders:vOrders,calc:vCalc,works:vWorks,texts:vTexts,about:vAbout,settings:vSettings,admin:vAdmin})[tab]();
+  ({orders:vOrders,calc:vCalc,works:vWorks,texts:vTexts,about:vAbout,settings:vSettings,tg:vTg,admin:vAdmin})[tab]();
 }
 function F(label,path,o){o=o||{};var v=getPath(D,path);if(o.list)v=(v||[]).join(o.sep||', ');
   return '<label class="fld">'+label+(o.area?'<textarea data-b="'+path+'"'+(o.list?' data-list="'+(o.sep||',')+'"':'')+' rows="'+(o.rows||4)+'" placeholder="'+esc(o.ph||'')+'">'+esc(v==null?'':v)+'</textarea>':'<input data-b="'+path+'"'+(o.list?' data-list=","':'')+(o.num?' data-num="1" inputmode="decimal"':'')+' value="'+esc(v==null?'':v)+'" placeholder="'+esc(o.ph||'')+'">')+(o.hint?'<span class="muted">'+o.hint+'</span>':'')+'</label>';}
 function SW(label,path){return '<label class="sw"><input type="checkbox" data-b="'+path+'"'+(getPath(D,path)?' checked':'')+'>'+label+'</label>';}
+
+/* ===== TELEGRAM ===== */
+var tgSt=null, tgUrl='';
+function vTg(){
+  var h='<h2 class="t">Telegram</h2><div class="note">Новые заявки с сайта приходят вам в Telegram сразу, даже если вы не в админке.</div>';
+  if(!tgSt){ $('#view').innerHTML=h+'<div class="empty">Загружаю…</div>';
+    Store.tgInfo().then(function(r){tgSt=r||{};}).catch(function(e){tgSt={err:e.message};}).then(function(){ if(tab==='tg') vTg(); }); return; }
+  if(tgSt.err){ $('#view').innerHTML=h+'<div class="card"><h3 class="c">Нет связи</h3><p class="muted">'+esc(tgSt.err)+'</p><button class="btn s" id="tgRef">Повторить</button></div>'; $('#tgRef').onclick=function(){tgSt=null;tgUrl='';vTg();}; return; }
+  var n=+tgSt.chats||0;
+  $('#view').innerHTML=h+'<div class="card"><h3 class="c">'+(tgSt.bot?'Бот @'+esc(tgSt.bot):'Бот')+'</h3><p class="muted" style="margin-bottom:12px">'+(n?'✅ Подключено чатов: '+n:'Пока никто не подключён')+'</p>'+
+    (tgUrl?'<a class="btn p" href="'+esc(tgUrl)+'" target="_blank" rel="noopener">Открыть Telegram</a>':'<button class="btn p" id="tgLink">'+(n?'Подключить ещё':'Подключить')+'</button>')+
+    (n?' <button class="btn r" id="tgOff">Отключить</button>':'')+'</div>'+
+    '<div class="card"><h3 class="c">Как подключить</h3><ol style="padding-left:20px;display:grid;gap:6px;color:var(--muted);font-size:14px"><li>Нажмите «Подключить» — появится кнопка «Открыть Telegram».</li><li>В Telegram нажмите «Запустить» (Start) у бота.</li><li>Готово: новые заявки придут туда. Так можно подключить и менеджера, и несколько чатов.</li></ol></div>';
+  if($('#tgLink')) $('#tgLink').onclick=function(){ this.disabled=true; Store.tgLink().then(function(r){ tgUrl=r.url; vTg(); window.open(r.url,'_blank'); }).catch(function(e){ toast('Не получилось: '+e.message); vTg(); }); };
+  if($('#tgOff')) $('#tgOff').onclick=function(){ if(!confirm('Отключить Telegram?')) return; Store.tgOff().then(function(){ tgSt=null; tgUrl=''; toast('Telegram отключён'); vTg(); }).catch(function(e){ toast(e.message); }); };
+}
 
 /* ===== ЗАЯВКИ ===== */
 var STS=[['new','Новая'],['work','В работе'],['zamer','Замер назначен'],['done','Готово'],['cancel','Отказ']];
